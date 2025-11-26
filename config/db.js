@@ -1,39 +1,29 @@
-const mysql = require('mysql2/promise');
-require('dotenv').config();
+const sqlite3 = require('sqlite3');
+const { open } = require('sqlite');
 
-const config = {
-    host: process.env.DB_HOST || 'localhost',
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'hospital_db',
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0
-};
-
-let pool;
+let db;
 
 async function connectDb() {
-    try {
-        pool = mysql.createPool(config);
-        // Test the connection
-        const connection = await pool.getConnection();
-        console.log('Connected to MySQL Database');
-        connection.release();
-    } catch (err) {
-        console.error('Database connection failed:', err);
-        process.exit(1);
+    if (!db) {
+        db = await open({
+            filename: './hospital.db',
+            driver: sqlite3.Database
+        });
+        await db.exec(`CREATE TABLE IF NOT EXISTS patients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            national_id TEXT,
+            passport TEXT,
+            name TEXT NOT NULL,
+            age INTEGER NOT NULL,
+            phone_number TEXT,
+            department TEXT,
+            status TEXT,
+            is_emergency BOOLEAN DEFAULT 0,
+            referred_from TEXT,
+            referring_doctor TEXT
+        )`);
     }
+    return db;
 }
 
-function getPool() {
-    if (!pool) {
-        throw new Error('Database pool not initialized. Call connectDb() first.');
-    }
-    return pool;
-}
-
-module.exports = {
-    connectDb,
-    getPool
-};
+module.exports = connectDb;
